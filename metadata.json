@@ -1,0 +1,6 @@
+{
+  "name": "두더지 팡! 잔디밭 아케이드",
+  "description": "단일 index.html로 즐기는 아기자기한 잔디밭 두더지 잡기 아케이드 게임 (10초, 0.8초 주기, 콤보 보너스, 브라우저 TOP 3 랭킹)",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
