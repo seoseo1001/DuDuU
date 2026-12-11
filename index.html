@@ -580,8 +580,27 @@
         color: var(--text-secondary);
       }
 
+      .nickname-row {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+      }
+
+      .nickname-avatar {
+        width: 46px;
+        height: 46px;
+        flex-shrink: 0;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        border-radius: 12px;
+        background: var(--bg-surface-muted);
+        border: 1px solid var(--border-hairline);
+      }
+
       .nickname-input {
-        width: 100%;
+        flex: 1;
+        min-width: 0;
         min-height: 46px;
         padding: 10px 14px;
         border-radius: 12px;
@@ -598,6 +617,25 @@
         background: var(--bg-surface-muted);
         color: var(--text-secondary);
         cursor: not-allowed;
+      }
+
+      .inline-player-tag {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 6px;
+      }
+
+      .rank-avatar {
+        width: 34px;
+        height: 34px;
+        flex-shrink: 0;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        border-radius: 10px;
+        background: #ffffff;
+        border: 1px solid var(--border-hairline);
       }
 
       .field-error {
@@ -1024,14 +1062,17 @@
             </h2>
             <form id="startForm" novalidate>
               <label for="nicknameInput" class="field-label">닉네임 (1~12자)</label>
-              <input
-                type="text"
-                id="nicknameInput"
-                class="nickname-input"
-                maxlength="12"
-                autocomplete="nickname"
-                placeholder="닉네임을 입력하세요"
-              />
+              <div class="nickname-row">
+                <span class="nickname-avatar" id="nicknameAvatar" aria-hidden="true"></span>
+                <input
+                  type="text"
+                  id="nicknameInput"
+                  class="nickname-input"
+                  maxlength="12"
+                  autocomplete="off"
+                  placeholder="닉네임을 입력하세요"
+                />
+              </div>
               <p class="field-error" id="nicknameError" role="alert"></p>
               <div class="control-actions">
                 <button type="submit" id="startBtn" class="btn-primary">게임 시작</button>
@@ -1109,6 +1150,7 @@
         const phaseLabel = document.getElementById('phaseLabel');
 
         const startForm = document.getElementById('startForm');
+        const nicknameAvatar = document.getElementById('nicknameAvatar');
         const nicknameInput = document.getElementById('nicknameInput');
         const nicknameError = document.getElementById('nicknameError');
         const startBtn = document.getElementById('startBtn');
@@ -1272,14 +1314,21 @@
           }
         }
 
+        function safeRemoveStorage(key) {
+          try {
+            window.localStorage.removeItem(key);
+          } catch {
+            // Ignore storage restrictions
+          }
+        }
+
         function loadPersistedData() {
           const storedBest = parseInt(safeGetStorage(STORAGE_KEYS.bestScore, '0'), 10);
           state.bestScore = Number.isFinite(storedBest) && storedBest > 0 ? storedBest : 0;
 
-          const storedNick = safeGetStorage(STORAGE_KEYS.lastNickname, '');
-          if (storedNick) {
-            nicknameInput.value = storedNick.slice(0, 12);
-          }
+          // Clear any previously saved draft nickname so revisiting the link starts fresh
+          safeRemoveStorage(STORAGE_KEYS.lastNickname);
+          nicknameInput.value = '';
 
           state.soundMuted = safeGetStorage(STORAGE_KEYS.muted, 'false') === 'true';
 
@@ -1342,6 +1391,94 @@
           `;
         }
 
+        function getCharacterIndex(nickname) {
+          const trimmed = (nickname || '').trim();
+          if (!trimmed) return 0;
+          let hash = 0;
+          for (let i = 0; i < trimmed.length; i++) {
+            hash = (hash * 31 + trimmed.charCodeAt(i)) >>> 0;
+          }
+          return hash % 5;
+        }
+
+        function getCharacterSvg(nickname, explicitIdx, size = 26) {
+          const idx =
+            typeof explicitIdx === 'number' && explicitIdx >= 0 && explicitIdx < 5
+              ? explicitIdx
+              : getCharacterIndex(nickname);
+
+          const characters = [
+            // 0: Cute Mole
+            `<svg width="${size}" height="${size}" viewBox="0 0 36 36" fill="none" aria-hidden="true">
+              <circle cx="10" cy="11" r="4" fill="#704227" />
+              <circle cx="26" cy="11" r="4" fill="#704227" />
+              <circle cx="18" cy="19" r="12" fill="#8D5838" />
+              <ellipse cx="18" cy="22" rx="7.5" ry="5.5" fill="#FDE6C4" />
+              <circle cx="13.5" cy="16.5" r="1.8" fill="#1F1610" />
+              <circle cx="22.5" cy="16.5" r="1.8" fill="#1F1610" />
+              <ellipse cx="18" cy="20" rx="2.8" ry="2" fill="#EA580C" />
+              <circle cx="10.5" cy="20.5" r="2" fill="#F48FB1" opacity="0.65" />
+              <circle cx="25.5" cy="20.5" r="2" fill="#F48FB1" opacity="0.65" />
+            </svg>`,
+            // 1: Meadow Bunny
+            `<svg width="${size}" height="${size}" viewBox="0 0 36 36" fill="none" aria-hidden="true">
+              <ellipse cx="12.5" cy="10" rx="3.4" ry="8" fill="#FAF5EE" stroke="#D6C7B2" stroke-width="1.2" />
+              <ellipse cx="12.5" cy="10.5" rx="1.6" ry="4.8" fill="#F9A8D4" />
+              <ellipse cx="23.5" cy="10" rx="3.4" ry="8" fill="#FAF5EE" stroke="#D6C7B2" stroke-width="1.2" />
+              <ellipse cx="23.5" cy="10.5" rx="1.6" ry="4.8" fill="#F9A8D4" />
+              <circle cx="18" cy="22" r="10.5" fill="#FFFDF9" stroke="#D6C7B2" stroke-width="1.2" />
+              <circle cx="14" cy="20.5" r="1.6" fill="#292524" />
+              <circle cx="22" cy="20.5" r="1.6" fill="#292524" />
+              <ellipse cx="18" cy="23" rx="2" ry="1.4" fill="#F472B6" />
+              <circle cx="11.5" cy="23.5" r="1.8" fill="#F9A8D4" opacity="0.65" />
+              <circle cx="24.5" cy="23.5" r="1.8" fill="#F9A8D4" opacity="0.65" />
+            </svg>`,
+            // 2: Sunny Chick
+            `<svg width="${size}" height="${size}" viewBox="0 0 36 36" fill="none" aria-hidden="true">
+              <path d="M18 5 C16 8, 17 10, 18 10 C19 10, 21 8, 20 5" stroke="#F59E0B" stroke-width="2.2" stroke-linecap="round" />
+              <circle cx="18" cy="20" r="11.5" fill="#FDE047" stroke="#EAB308" stroke-width="1.2" />
+              <circle cx="13.5" cy="18.5" r="1.7" fill="#1C1917" />
+              <circle cx="22.5" cy="18.5" r="1.7" fill="#1C1917" />
+              <polygon points="15.5,21.5 20.5,21.5 18,25" fill="#F97316" />
+              <circle cx="11" cy="21.5" r="2" fill="#FB923C" opacity="0.5" />
+              <circle cx="25" cy="21.5" r="2" fill="#FB923C" opacity="0.5" />
+            </svg>`,
+            // 3: Garden Frog
+            `<svg width="${size}" height="${size}" viewBox="0 0 36 36" fill="none" aria-hidden="true">
+              <circle cx="12" cy="12" r="4.5" fill="#4ADE80" stroke="#16A34A" stroke-width="1.2" />
+              <circle cx="24" cy="12" r="4.5" fill="#4ADE80" stroke="#16A34A" stroke-width="1.2" />
+              <ellipse cx="18" cy="21.5" rx="12" ry="9.5" fill="#4ADE80" stroke="#16A34A" stroke-width="1.2" />
+              <circle cx="12" cy="12" r="2.2" fill="#FFFFFF" />
+              <circle cx="12" cy="12" r="1.2" fill="#14532D" />
+              <circle cx="24" cy="12" r="2.2" fill="#FFFFFF" />
+              <circle cx="24" cy="12" r="1.2" fill="#14532D" />
+              <path d="M13.5 22 Q18 25.5 22.5 22" stroke="#14532D" stroke-width="1.8" stroke-linecap="round" />
+              <circle cx="10.5" cy="21.5" r="1.8" fill="#FDA4AF" opacity="0.65" />
+              <circle cx="25.5" cy="21.5" r="1.8" fill="#FDA4AF" opacity="0.65" />
+            </svg>`,
+            // 4: Acorn Squirrel
+            `<svg width="${size}" height="${size}" viewBox="0 0 36 36" fill="none" aria-hidden="true">
+              <circle cx="10.5" cy="11.5" r="4.2" fill="#B45309" />
+              <circle cx="10.5" cy="11.5" r="2" fill="#FDE68A" />
+              <circle cx="25.5" cy="11.5" r="4.2" fill="#B45309" />
+              <circle cx="25.5" cy="11.5" r="2" fill="#FDE68A" />
+              <circle cx="18" cy="20" r="11.2" fill="#D97706" />
+              <ellipse cx="18" cy="23" rx="8" ry="6" fill="#FEF3C7" />
+              <circle cx="13.5" cy="18" r="1.7" fill="#1C1917" />
+              <circle cx="22.5" cy="18" r="1.7" fill="#1C1917" />
+              <ellipse cx="18" cy="20.5" rx="2.2" ry="1.6" fill="#78350F" />
+              <circle cx="11" cy="21" r="1.8" fill="#F48FB1" opacity="0.6" />
+              <circle cx="25" cy="21" r="1.8" fill="#F48FB1" opacity="0.6" />
+            </svg>`,
+          ];
+
+          return characters[idx];
+        }
+
+        function renderNicknameAvatar() {
+          nicknameAvatar.innerHTML = getCharacterSvg(nicknameInput.value, undefined, 28);
+        }
+
         function renderRankings() {
           const topThree = state.rankings.slice(0, 3);
           if (topThree.length === 0) {
@@ -1361,10 +1498,12 @@
             const dateStr = formatDateShort(entry.playedAt);
             const comboText = `최대 ${entry.maxCombo || 0}콤보`;
             const metaText = dateStr ? `${comboText} · ${dateStr}` : comboText;
+            const charSvg = getCharacterSvg(entry.nickname, entry.charIndex, 24);
 
             li.innerHTML = `
               <div class="ranking-left">
                 <span class="rank-badge">${getMedalSvg(idx)}<span>${idx + 1}위</span></span>
+                <span class="rank-avatar">${charSvg}</span>
                 <div class="rank-info">
                   <span class="rank-name">${escapeHtml(entry.nickname)}</span>
                   <span class="rank-meta">${metaText}</span>
@@ -1631,7 +1770,7 @@
 
           nicknameError.textContent = '';
           state.nickname = rawName.slice(0, 12);
-          safeSetStorage(STORAGE_KEYS.lastNickname, state.nickname);
+          renderNicknameAvatar();
 
           ensureAudioContext();
           stopAllTimers();
@@ -1686,7 +1825,7 @@
 
           phaseLabel.textContent = `${state.nickname} 일시정지`;
           pauseBtn.textContent = '계속하기';
-          pausePlayerName.textContent = `${state.nickname}님`;
+          pausePlayerName.innerHTML = `<span class="inline-player-tag">${getCharacterSvg(state.nickname, undefined, 22)}<span>${escapeHtml(state.nickname)}님</span></span>`;
           pauseRemainingValue.textContent = `${(state.remainingMs / 1000).toFixed(1)}초`;
           pauseOverlay.classList.add('is-visible');
           updateHud(state.remainingMs);
@@ -1757,6 +1896,7 @@
           // Update TOP 3 Rankings
           const record = {
             nickname: state.nickname,
+            charIndex: getCharacterIndex(state.nickname),
             score: state.score,
             maxCombo: state.maxCombo,
             playedAt: Date.now(),
@@ -1770,7 +1910,7 @@
 
           const rankPos = merged.findIndex((item) => item === record);
 
-          resultPlayerName.textContent = `${state.nickname}님의 기록`;
+          resultPlayerName.innerHTML = `<span class="inline-player-tag">${getCharacterSvg(state.nickname, record.charIndex, 22)}<span>${escapeHtml(state.nickname)}님의 기록</span></span>`;
           finalScoreValue.textContent = `${state.score.toLocaleString()}점`;
           finalComboValue.textContent = `${state.maxCombo}콤보`;
           finalHitsValue.textContent = `${state.hits}회`;
@@ -1796,6 +1936,7 @@
         });
 
         nicknameInput.addEventListener('input', () => {
+          renderNicknameAvatar();
           if (nicknameError.textContent && nicknameInput.value.trim()) {
             nicknameError.textContent = '';
           }
@@ -1829,9 +1970,10 @@
           gameOverOverlay.classList.remove('is-visible');
           state.phase = 'TITLE_MENU';
           phaseLabel.textContent = '대기 중';
+          nicknameInput.value = '';
+          renderNicknameAvatar();
           updateHud(GAME_DURATION_MS);
           nicknameInput.focus();
-          nicknameInput.select();
         });
 
         soundToggleBtn.addEventListener('click', () => {
@@ -1890,6 +2032,7 @@
         // Initialize
         buildHolesBoard();
         loadPersistedData();
+        renderNicknameAvatar();
         renderSoundToggle();
         renderRankings();
         updateHud(GAME_DURATION_MS);
